@@ -160,6 +160,12 @@ void GRHayLib_paramcheck() {
     }
   }
 
+  if(rho_core > 0 && !CCTK_EQUALS(EOS_type, "Hybrid"))
+    CCTK_ERROR("A core (rho_core > 0) needs EOS_type = \"Hybrid\".");
+  // The hybrid entropy S = P/rho^(Gamma-1) is defined for polytropes only.
+  if(rho_core > 0 && evolve_entropy)
+    CCTK_ERROR("A core (rho_core > 0) cannot be combined with evolve_entropy.");
+
   if(!evolve_entropy) {
     if(CCTK_EQUALS(con2prim_routine, "Noble1D_entropy")
        || CCTK_EQUALS(con2prim_routine, "Noble1D_entropy2")
@@ -234,6 +240,8 @@ void GRHayLib_initialize(CCTK_ARGUMENTS) {
           neos, rho_ppoly_in,
           Gamma_ppoly_in, k_ppoly0,
           Gamma_th, ghl_eos));
+    if(rho_core > 0)
+      ghl_abort_if_error(ghl_hybrid_set_core(rho_core, cs2_core, ghl_eos));
   } else if (CCTK_EQUALS(EOS_type, "Tabulated")) {
     if( CCTK_EQUALS(EOS_tablepath, "") )
       CCTK_ERROR("Parameter EOS_tablepath uninitialized.");

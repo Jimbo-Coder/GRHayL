@@ -82,8 +82,8 @@ static inline void ghl_compute_func_auxiliaries(
   double dPcold_dvsq_Wsq = 0.0;
   double depscold_dvsq_Wsq = 0.0;
   if(rho_b >= eos->rho_min && rho_b <= eos->rho_max) {
-    const double Gamma_ppoly
-          = eos->Gamma_ppoly[ghl_hybrid_find_polytropic_index(eos, rho_b)];
+    double K_ppoly, Gamma_ppoly;
+    ghl_hybrid_get_K_and_Gamma(eos, rho_b, &K_ppoly, &Gamma_ppoly);
     dPcold_dvsq_Wsq = -0.5 * Gamma_ppoly * P_cold;
     depscold_dvsq_Wsq = -0.5 * P_cold / rho_b;
   }

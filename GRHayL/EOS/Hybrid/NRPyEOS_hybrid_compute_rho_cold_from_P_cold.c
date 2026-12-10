@@ -13,6 +13,12 @@ double NRPyEOS_hybrid_compute_rho_cold_from_P_cold(
       const ghl_eos_parameters *restrict eos,
       const double P_in) {
 
+  if(eos->rho_core > 0 && P_in >= eos->P_core) {
+    double rho = ghl_hybrid_core_rho_from_P(eos, P_in);
+    NRPyEOS_hybrid_enforce_bounds__rho(eos, &rho);
+    return rho;
+  }
+
   // This code handles equations of state of the form defined
   // in Eqs 13-16 in http://arxiv.org/pdf/0802.0200.pdf
   //

@@ -170,6 +170,17 @@ CCTK_REAL Gamma_ppoly_in[11] "Set polytropic Gamma parameters. Gamma_ppoly_in[0]
 -1   :: "forbidden value to make sure it is explicitly set in the parfile"
 } -1
 
+CCTK_REAL rho_core "Density above which the cold EOS has a constant sound speed (cs2_core), continuous with the polytrope"
+{
+ 0   :: "no core"
+ (0:* :: "at or above the last polytrope boundary"
+} 0
+
+CCTK_REAL cs2_core "Sound speed squared dP/de of the core (e: total energy density)"
+{
+ (0:1 :: "causal"
+} 1
+
 #########################################################
 
 # Tabulated EOS parameters

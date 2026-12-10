@@ -252,6 +252,10 @@ typedef struct ghl_stress_energy {
 
  --Gamma_th: thermal adiabatic index
 
+ --rho_core, cs2_core: constant-sound-speed core above rho_core (none if rho_core = 0),
+   see ghl_hybrid_set_core; P_core, h_core, e_core: the polytrope's values at rho_core.
+   The hybrid entropy S = P/rho^(Gamma-1) assumes polytropes: no entropy evolution with a core
+
          ----------- Tabulated Equation of State -----------
  --root_finding_precision: root-finding precision for table inversions
 */
@@ -275,6 +279,7 @@ typedef struct ghl_eos_parameters {
   double eps_integ_const[MAX_EOS_PARAMS];
   double p_ppoly[MAX_EOS_PARAMS];
   double Gamma_th;
+  double rho_core, cs2_core, P_core, h_core, e_core;
   //------------------------------------------------
 
   //---------- Tabulated Equation of State ---------
@@ -350,6 +355,11 @@ ghl_error_codes_t ghl_initialize_hybrid_eos(
       const double K_ppoly0,
       const double Gamma_th,
       ghl_eos_parameters *restrict eos);
+
+ghl_error_codes_t ghl_hybrid_set_core(
+      const double rho_core,
+      const double cs2_core,
+      ghl_eos_parameters *eos);
 
 /**
  * Initialize a fresh, non-owning EOS object with a tabulated EOS. On failure,

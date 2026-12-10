@@ -42,7 +42,8 @@ void ghl_func_Z(
 
   // Auxiliary variable declarations
   // Gamma
-  const double Gamma = eos->Gamma_ppoly[ghl_hybrid_find_polytropic_index(eos, rho)];
+  double K_ppoly, Gamma;
+  ghl_hybrid_get_K_and_Gamma(eos, rho, &K_ppoly, &Gamma);
   // Gamma-1
   const double Gm1 = Gamma - 1.0;
   // B^2 + B^2

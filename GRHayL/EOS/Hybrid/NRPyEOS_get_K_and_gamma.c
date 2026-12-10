@@ -21,6 +21,14 @@ void NRPyEOS_get_K_and_Gamma(
       double *restrict K,
       double *restrict Gamma) {
 
+  // In the core: the local power law, Gamma = dlnP/dlnrho = cs2 rho h/P
+  if(ghl_hybrid_in_core(eos, rho_in)) {
+    const double P = ghl_hybrid_core_P(eos, rho_in);
+    *Gamma = eos->cs2_core*rho_in*ghl_hybrid_core_h(eos, rho_in)/P;
+    *K     = P/pow(rho_in, *Gamma);
+    return;
+  }
+
   const int polytropic_index = ghl_hybrid_find_polytropic_index(eos, rho_in);
   *K     = eos->K_ppoly[polytropic_index];
   *Gamma = eos->Gamma_ppoly[polytropic_index];

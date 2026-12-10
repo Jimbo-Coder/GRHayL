@@ -19,6 +19,12 @@ void NRPyEOS_compute_P_cold_and_eps_cold(
   double rho_bounded = rho_in;
   NRPyEOS_hybrid_enforce_bounds__rho(eos, &rho_bounded);
 
+  if(ghl_hybrid_in_core(eos, rho_bounded)) {
+    *P_cold_ptr   = ghl_hybrid_core_P(eos, rho_bounded);
+    *eps_cold_ptr = ghl_hybrid_core_h(eos, rho_bounded) - 1.0 - *P_cold_ptr/rho_bounded;
+    return;
+  }
+
   const int polytropic_index   = ghl_hybrid_find_polytropic_index(eos, rho_bounded);
   const double K_ppoly         = eos->K_ppoly[polytropic_index];
   const double Gamma_ppoly     = eos->Gamma_ppoly[polytropic_index];

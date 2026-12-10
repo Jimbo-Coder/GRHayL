@@ -170,6 +170,61 @@ ghl_error_codes_t ghl_initialize_simple_eos(
   return ghl_success;
 }
 
+// Ceilings, floors and atmosphere from the cold hybrid EOS
+static ghl_error_codes_t hybrid_set_limits(ghl_eos_parameters *restrict eos) {
+  // -------------- Ceilings --------------
+  if(eos->rho_max == 1e300) {
+    eos->press_max = DBL_MAX;
+    eos->eps_max = DBL_MAX;
+    eos->entropy_max = DBL_MAX;
+  }
+  else {
+    ghl_hybrid_compute_P_cold_and_eps_cold(
+          eos, eos->rho_max, &eos->press_max, &eos->eps_max);
+    eos->entropy_max
+          = ghl_hybrid_compute_entropy_function(eos, eos->rho_max, eos->press_max);
+  }
+  // --------------------------------------
+
+  // --------------- Floors ---------------
+  if(eos->rho_min == 0.0) {
+    eos->press_min = -DBL_MAX;
+    eos->eps_min = -DBL_MAX;
+    eos->entropy_min = -DBL_MAX;
+  }
+  else {
+    ghl_hybrid_compute_P_cold_and_eps_cold(
+          eos, eos->rho_min, &eos->press_min, &eos->eps_min);
+    eos->entropy_min
+          = ghl_hybrid_compute_entropy_function(eos, eos->rho_min, eos->press_min);
+  }
+  // --------------------------------------
+
+  // --------- Atmospheric values ---------
+  // Compute atmospheric P and eps
+  ghl_hybrid_compute_P_cold_and_eps_cold(eos, eos->rho_atm, &eos->press_atm, &eos->eps_atm);
+
+  // Compute atmospheric entropy
+  eos->entropy_atm = ghl_hybrid_compute_entropy_function(eos, eos->rho_atm, eos->press_atm);
+
+  // Compute atmospheric tau
+  eos->tau_atm = eos->rho_atm * eos->eps_atm;
+  // --------------------------------------
+  // Unused-family atmosphere placeholders.
+  eos->Y_e_atm = 0.0;
+  eos->T_atm = 0.0;
+
+  if(!isfinite(eos->rho_atm) || !isfinite(eos->rho_min) || !isfinite(eos->rho_max)
+     || !isfinite(eos->press_atm) || !isfinite(eos->press_min)
+     || !isfinite(eos->press_max) || !isfinite(eos->eps_atm) || !isfinite(eos->eps_min)
+     || !isfinite(eos->eps_max) || !isfinite(eos->entropy_atm)
+     || !isfinite(eos->entropy_min) || !isfinite(eos->entropy_max)
+     || !isfinite(eos->tau_atm)) {
+    return ghl_error_invalid_eos_parameters;
+  }
+  return ghl_success;
+}
+
 /*
  * Function    : ghl_initialize_hybrid_eos()
  * Description : Initializes EOS struct elements for a hybrid EOS
@@ -265,60 +320,55 @@ ghl_error_codes_t ghl_initialize_hybrid_eos(
     }
   }
 
-  // -------------- Ceilings --------------
-  if(eos->rho_max == 1e300) {
-    eos->press_max = DBL_MAX;
-    eos->eps_max = DBL_MAX;
-    eos->entropy_max = DBL_MAX;
-  }
-  else {
-    ghl_hybrid_compute_P_cold_and_eps_cold(
-          eos, eos->rho_max, &eos->press_max, &eos->eps_max);
-    eos->entropy_max
-          = ghl_hybrid_compute_entropy_function(eos, eos->rho_max, eos->press_max);
-  }
-  // --------------------------------------
-
-  // --------------- Floors ---------------
-  if(eos->rho_min == 0.0) {
-    eos->press_min = -DBL_MAX;
-    eos->eps_min = -DBL_MAX;
-    eos->entropy_min = -DBL_MAX;
-  }
-  else {
-    ghl_hybrid_compute_P_cold_and_eps_cold(
-          eos, eos->rho_min, &eos->press_min, &eos->eps_min);
-    eos->entropy_min
-          = ghl_hybrid_compute_entropy_function(eos, eos->rho_min, eos->press_min);
-  }
-  // --------------------------------------
-
-  // --------- Atmospheric values ---------
-  // Compute atmospheric P and eps
-  ghl_hybrid_compute_P_cold_and_eps_cold(eos, eos->rho_atm, &eos->press_atm, &eos->eps_atm);
-
-  // Compute atmospheric entropy
-  eos->entropy_atm = ghl_hybrid_compute_entropy_function(eos, eos->rho_atm, eos->press_atm);
-
-  // Compute atmospheric tau
-  eos->tau_atm = eos->rho_atm * eos->eps_atm;
-  // --------------------------------------
-  // Unused-family atmosphere placeholders.
-  eos->Y_e_atm = 0.0;
-  eos->T_atm = 0.0;
-
-  if(!isfinite(eos->rho_atm) || !isfinite(eos->rho_min) || !isfinite(eos->rho_max)
-     || !isfinite(eos->press_atm) || !isfinite(eos->press_min)
-     || !isfinite(eos->press_max) || !isfinite(eos->eps_atm) || !isfinite(eos->eps_min)
-     || !isfinite(eos->eps_max) || !isfinite(eos->entropy_atm)
-     || !isfinite(eos->entropy_min) || !isfinite(eos->entropy_max)
-     || !isfinite(eos->tau_atm)) {
-    return ghl_error_invalid_eos_parameters;
+  const ghl_error_codes_t error = hybrid_set_limits(eos);
+  if(error != ghl_success) {
+    return error;
   }
   *output = candidate;
   return ghl_success;
 }
 
+
+/*
+ * Function    : ghl_hybrid_set_core()
+ * Description : Replaces the cold hybrid EOS above rho_core by a core with constant
+ *               sound speed squared cs2_core (see EOS/Hybrid/README.md), continuous
+ *               with the polytrope at rho_core; call after ghl_initialize_hybrid_eos
+*/
+ghl_error_codes_t ghl_hybrid_set_core(
+      const double rho_core,
+      const double cs2_core,
+      ghl_eos_parameters *eos) {
+
+  if(eos == NULL) {
+    return ghl_error_eos_struct_is_null;
+  }
+  if(eos->eos_type != ghl_eos_hybrid || !isfinite(rho_core) || rho_core <= 0.0
+     || (eos->neos > 1 && rho_core < eos->rho_ppoly[eos->neos - 2])
+     || !(cs2_core > 0.0 && cs2_core <= 1.0)) {
+    return ghl_error_invalid_eos_parameters;
+  }
+
+  ghl_eos_parameters candidate = *eos;
+
+  // The polytrope's values at rho_core (with any previous core switched off)
+  double P_c, eps_c;
+  candidate.rho_core = 0.0;
+  ghl_hybrid_compute_P_cold_and_eps_cold(&candidate, rho_core, &P_c, &eps_c);
+
+  candidate.rho_core = rho_core;
+  candidate.cs2_core = cs2_core;
+  candidate.P_core   = P_c;
+  candidate.e_core   = rho_core*(1.0 + eps_c);
+  candidate.h_core   = 1.0 + eps_c + P_c/rho_core;
+
+  const ghl_error_codes_t error = hybrid_set_limits(&candidate);
+  if(error != ghl_success) {
+    return error;
+  }
+  *eos = candidate;
+  return ghl_success;
+}
 /*
  * Function    : ghl_initialize_tabulated_eos()
  * Description : Initializes EOS struct elements for tabulated EOS

@@ -59,6 +59,32 @@ ghl_error_codes_t NRPyEOS_hybrid_compute_enthalpy_and_cs2(
       double *restrict enthalpy_ptr,
       double *restrict cs2_ptr);
 
+/* Constant-sound-speed core (Alford, Han & Prakash 2013, arXiv:1302.4732) above
+ * rho_c = eos->rho_core, joined to the polytrope's P_c, h_c, e_c there:
+ *   P = P_c + cs2 (e - e_c),  e = rho h - P.
+ * With the cold first law de/drho = h:
+ *   h = h_c (rho/rho_c)^cs2,  (1 + cs2) P = cs2 rho h + P_c - cs2 e_c,  dP/drho = cs2 h.
+ */
+static inline bool ghl_hybrid_in_core(const ghl_eos_parameters *restrict eos, const double rho) {
+  return eos->rho_core > 0 && rho >= eos->rho_core;
+}
+
+static inline double ghl_hybrid_core_h(const ghl_eos_parameters *restrict eos, const double rho) {
+  return eos->h_core*pow(rho/eos->rho_core, eos->cs2_core);
+}
+
+static inline double ghl_hybrid_core_P(const ghl_eos_parameters *restrict eos, const double rho) {
+  const double cs2 = eos->cs2_core;
+  return (cs2*rho*ghl_hybrid_core_h(eos, rho) + eos->P_core - cs2*eos->e_core)/(1.0 + cs2);
+}
+
+// Inverse of ghl_hybrid_core_P, using rho h = rho_c h_c (rho/rho_c)^(1 + cs2)
+static inline double ghl_hybrid_core_rho_from_P(const ghl_eos_parameters *restrict eos, const double P) {
+  const double cs2 = eos->cs2_core;
+  const double rho_h = ((1.0 + cs2)*P - eos->P_core + cs2*eos->e_core)/cs2;
+  return eos->rho_core*pow(rho_h/(eos->rho_core*eos->h_core), 1.0/(1.0 + cs2));
+}
+
 #ifdef __cplusplus
 }
 #endif
